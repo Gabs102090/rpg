@@ -1,0 +1,30 @@
+name: QA do jogo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verificar index.html e sintaxe do JavaScript inline
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const vm = require('vm');
+          const html = fs.readFileSync('index.html', 'utf8');
+          if (html.length < 100000) throw new Error('index.html demasiado pequeno: ' + html.length);
+          if (!/Crónicas de Valedouro|Cronicas de Valedouro/i.test(html)) throw new Error('Título do jogo não encontrado');
+          const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]).filter(s => s.trim());
+          if (!scripts.length) throw new Error('Nenhum script inline encontrado');
+          scripts.forEach((code, i) => new vm.Script(code, { filename: 'inline-' + i + '.js' }));
+          console.log('OK: index.html com ' + html.length + ' caracteres, ' + scripts.length + ' script(s) inline com sintaxe válida.');
+          NODE
